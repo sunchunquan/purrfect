@@ -5,6 +5,7 @@ import { ACHIEVEMENTS, applyStatic, getLang, pick, setLang, t, LANGS } from './i
 import { CatStage } from './stage.js';
 import { CatAudio } from './audio.js';
 import { drawCat } from './art/cat.js';
+import { drawCatPhoto, ensurePhotos, photoReady, whenPhoto } from './art/photo.js';
 import { drawScene, SCENES } from './art/scenes.js';
 import { FindCatGame, drawTeaser } from './minigame.js';
 import * as store from './state.js';
@@ -53,18 +54,27 @@ function thumbCanvas(cat, w = 240, h = 200) {
   c.width = w * 2;
   c.height = h * 2;
   const ctx = c.getContext('2d');
-  const g = ctx.createLinearGradient(0, 0, 0, c.height);
-  g.addColorStop(0, '#f7e8d6');
-  g.addColorStop(1, '#e3c9ae');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, c.width, c.height);
-  const scale = Math.min(c.width / 700, c.height / 520);
-  ctx.save();
-  ctx.translate(c.width / 2, c.height * 0.52);
-  ctx.scale(scale, scale);
-  ctx.translate(-500, -300);
-  drawCat(ctx, cat, { t: 0.5, dilate: 0.5, purr: 0.35, mood: 'calm' });
-  ctx.restore();
+
+  const paint = () => {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, c.width, c.height);
+    const g = ctx.createLinearGradient(0, 0, 0, c.height);
+    g.addColorStop(0, '#f7e8d6');
+    g.addColorStop(1, '#e3c9ae');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, c.width, c.height);
+    const scale = Math.min(c.width / 700, c.height / 520);
+    ctx.save();
+    ctx.translate(c.width / 2, c.height * 0.52);
+    ctx.scale(scale, scale);
+    ctx.translate(-500, -300);
+    const st = { t: 0.5, dilate: 0.5, purr: 0.35, mood: 'calm' };
+    drawCatPhoto(ctx, cat, st) || drawCat(ctx, cat, st);
+    ctx.restore();
+  };
+  paint();
+  // the atlas and the chooser are built before the sprite arrives, so repaint once it does
+  if (!photoReady(cat.id)) whenPhoto(cat.id).then((img) => { if (img) paint(); });
   return c;
 }
 

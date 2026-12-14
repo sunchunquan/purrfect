@@ -2,10 +2,19 @@
    All pointer maths happen in the virtual 1000 x 660 space, so touch and mouse behave the same. */
 
 import { STAGE, drawCat } from './art/cat.js';
+import { drawCatPhoto, ensurePhotos } from './art/photo.js';
 import { drawScene } from './art/scenes.js';
 import { CAT_MAP } from './cats.js';
 
 const TAU = Math.PI * 2;
+const SCENE_GRADE = {
+  room: 'brightness(1.01) saturate(1.02)',
+  classroom: 'brightness(1) saturate(.97)',
+  cartoon: 'brightness(1.03) saturate(1.08)',
+  moon: 'brightness(.72) saturate(.8) hue-rotate(-6deg)',
+  moonlight: 'brightness(.66) saturate(.7) hue-rotate(-8deg)',
+  custom: ''
+};
 const STROKE_UNIT = 40;        // virtual px of travel that counts as one stroke
 const COMBO_WINDOW = 1700;     // ms without movement before the combo drops
 
@@ -18,6 +27,7 @@ export class CatStage {
     this.ctx = canvas.getContext('2d');
     this.opts = opts;
     this.cat = CAT_MAP.get(opts.cat || 'black') || CAT_MAP.get('black');
+    ensurePhotos(this.cat.id);
     this.scene = opts.scene || 'room';
     this.acc = opts.acc || 'none';
     this.tool = 'hand';
@@ -94,6 +104,7 @@ export class CatStage {
     const cat = CAT_MAP.get(id);
     if (!cat) return;
     this.cat = cat;
+    ensurePhotos(cat.id);
     this.blink = 0;
     this.mouth = 0.5;
     setTimeout(() => { this.mouth = 0; }, 220);
@@ -520,7 +531,7 @@ export class CatStage {
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, STAGE.w, STAGE.h);
 
-    this.geom = drawCat(ctx, this.cat, {
+    const st = {
       t: this.t,
       blink: this.blink,
       dilate: clamp(0.25 + (this.mood / 100) * 0.5 + this.purr * 0.45 + this.pounce * 0.4 - this.flinch * 0.2, 0.15, 1),
@@ -535,8 +546,13 @@ export class CatStage {
       mouth: this.mouth,
       headTilt: this.look.x * 0.5,
       excite: clamp(this.purr + this.pounce * 0.6 + (this.mood / 100) * 0.18, 0, 1),
-      size: this.size
-    }, this.acc === 'none' ? [] : [this.acc]);
+      size: this.size,
+      grade: SCENE_GRADE[this.scene] ?? ''
+    };
+    const acc = this.acc === 'none' ? [] : [this.acc];
+
+    // photoreal sprite when the photo is ready, hand-drawn vectors until then (and if it fails)
+    this.geom = drawCatPhoto(ctx, this.cat, st, acc) || drawCat(ctx, this.cat, st, acc);
 
     this.drawTrail(ctx);
     this.drawTreat(ctx);

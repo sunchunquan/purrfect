@@ -103,7 +103,7 @@ const DICT = {
     },
     atlas: {
       title: 'The cat atlas',
-      sub: 'Thirteen coats and breeds, painted from scratch in the browser. Tap a card to hear that cat and start petting.',
+      sub: 'Thirteen coats and breeds, shot as studio photos and composited live in the browser. Tap a card to hear that cat and start petting.',
       coat: 'Coat or breed', petThis: 'Pet this cat', hear: 'Hear meow'
     },
     places: {
@@ -236,7 +236,7 @@ const DICT = {
     },
     atlas: {
       title: '猫咪图鉴',
-      sub: '13 种毛色与品种，全部由浏览器实时绘制。点一张卡片，听它的叫声，然后开始撸。',
+      sub: '13 种毛色与品种，写实照片素材 + 浏览器实时合成。点一张卡片，听它的叫声，然后开始撸。',
       coat: '毛色 / 品种', petThis: '撸这只猫', hear: '听喵叫'
     },
     places: {

@@ -1,9 +1,10 @@
 /* Find the cat — a hidden-object mini game.
    The attic is generated with the same vector vocabulary as the scenes, and the
-   cats are the real procedural ones, shrunk and tucked between boxes. No assets. */
+   cats are the same photoreal sprites the stage uses, shrunk and tucked between boxes. */
 
 import { CATS } from './cats.js';
 import { drawCat } from './art/cat.js';
+import { drawCatPhoto, ensurePhotos } from './art/photo.js';
 
 const W = 1000;
 const H = 620;
@@ -497,6 +498,7 @@ export class FindCatGame {
 
   start() {
     this.running = true;
+    ensurePhotos();
     this.last = performance.now();
     cancelAnimationFrame(this.raf);
     const loop = (now) => {
@@ -1000,14 +1002,16 @@ export class FindCatGame {
     ctx.translate(c.x, c.y - p * 26);
     ctx.scale(c.dir * c.s, c.s);
     ctx.translate(-500, -552);
-    drawCat(ctx, c.cat, {
+    const st = {
       t: this.t + c.x * 0.01,
       blink: 0,
       dilate: 0.4,
       mood: 'calm',
       look: { x: c.dir * 0.25, y: 0.1 },
-      size: 1
-    });
+      size: 1,
+      grade: 'brightness(.97) saturate(.93)'
+    };
+    drawCatPhoto(ctx, c.cat, st) || drawCat(ctx, c.cat, st);
     ctx.restore();
 
     if (c.found) {
@@ -1151,7 +1155,8 @@ export function drawTeaser(canvas, cat) {
   ctx.translate(138, 146);
   ctx.scale(0.185, 0.185);
   ctx.translate(-500, -552);
-  drawCat(ctx, chosen, { t: 0.6, dilate: 0.45, mood: 'calm', look: { x: -0.2, y: 0.1 }, size: 1 });
+  const teaserSt = { t: 0.6, dilate: 0.45, mood: 'calm', look: { x: -0.2, y: 0.1 }, size: 1, grade: 'brightness(.98) saturate(.94)' };
+  drawCatPhoto(ctx, chosen, teaserSt) || drawCat(ctx, chosen, teaserSt);
   ctx.restore();
 
   drawBox(ctx, { x: 128, y: 146, w: 104, h: 44, color: '#c9a077' });
