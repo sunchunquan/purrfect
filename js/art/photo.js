@@ -49,7 +49,8 @@ function loadOne(id) {
 export const whenPhoto = (id) => loadOne(id);
 
 /* Load the cat that is on screen first, then the rest one by one in the background. */
-export function ensurePhotos(firstId) {  if (started) return;
+export function ensurePhotos(firstId) {
+  if (started) return;
   started = true;
   const rest = PHOTO_IDS.filter((id) => id !== firstId);
   let i = 0;
