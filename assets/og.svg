@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0.4" y2="1">
+      <stop offset="0" stop-color="#fffaf3"/>
+      <stop offset="1" stop-color="#f4e0cd"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.72" cy="0.7" r="0.5">
+      <stop offset="0" stop-color="#f7cfb4" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="#f7cfb4" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <rect width="1200" height="630" fill="url(#glow)"/>
+
+  <g fill="#a34d3c" opacity="0.55" transform="translate(-96 8) scale(0.94)">
+    <ellipse cx="985" cy="486" rx="34" ry="42" transform="rotate(-18 985 486)"/>
+    <ellipse cx="1052" cy="430" rx="34" ry="45" transform="rotate(-6 1052 430)"/>
+    <ellipse cx="1128" cy="430" rx="34" ry="45" transform="rotate(10 1128 430)"/>
+    <ellipse cx="1190" cy="486" rx="32" ry="41" transform="rotate(18 1190 486)"/>
+    <path d="M1082 500c-44 0-78 30-78 66s34 62 78 62 78-26 78-62-34-66-78-66Z"/>
+  </g>
+
+  <text x="86" y="250" font-family="Georgia, 'Times New Roman', serif" font-size="104" fill="#452c26">Purrfect</text>
+  <text x="88" y="312" font-family="Georgia, 'Times New Roman', serif" font-size="40" font-style="italic" fill="#a34d3c">pet a cat online</text>
+  <text x="88" y="392" font-family="Georgia, 'Times New Roman', serif" font-size="30" fill="#7b6157">13 cats, hand-drawn in canvas.</text>
+  <text x="88" y="436" font-family="Georgia, 'Times New Roman', serif" font-size="30" fill="#7b6157">Free, no download, saved in your browser.</text>
+
+  <rect x="86" y="486" width="310" height="66" rx="33" fill="#a34d3c"/>
+  <text x="241" y="528" text-anchor="middle" font-family="Georgia, serif" font-size="27" fill="#fff8f0">Start petting</text>
+</svg>

@@ -1,0 +1,6 @@
+# 仓库内统一 LF，避免 Windows 检出后整站 diff 噪音
+* text=auto eol=lf
+
+*.png binary
+*.webp binary
+*.ico binary

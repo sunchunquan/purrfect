@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Purrfect — Pet a Virtual Cat Online</title>
+<meta name="description" content="Pet a virtual cat in your browser. 13 cats, fish treats and catnip, a mood system, a daily cat card, a find-the-cat mini game and a petting journal. No download, no account.">
+<meta name="theme-color" content="#fff8f0">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Purrfect — Pet a Virtual Cat Online">
+<meta property="og:description" content="A minute with a cat, right in your browser. 13 hand-drawn canvas cats, catnip, a daily cat card and a hidden-object mini game.">
+<meta property="og:image" content="assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:site_name" content="Purrfect">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/favicon.svg">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="css/main.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "Purrfect",
+  "applicationCategory": "GameApplication",
+  "operatingSystem": "Any",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "description": "A free browser cat-petting game with 13 procedurally drawn cats, three snacks, a per-cat mood system, a daily cat card, a find-the-cat mini game, six scenes and a saved petting journal.",
+  "featureList": "Pet a virtual cat, feather wand, laser dot, fish treats, catnip, cat stick, per-cat mood, daily cat card and streak, find-the-cat mini game, cat accessories, petting journal"
+}
+</script>
+</head>
+<body>
+<a class="skip-link" href="#play">Skip to the game</a>
+
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="#top" aria-label="Purrfect home">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 13.4c-1.9 0-3.4 1.3-3.4 2.9 0 1.6 1.5 2.9 3.4 2.9s3.4-1.3 3.4-2.9c0-1.6-1.5-2.9-3.4-2.9Z" fill="currentColor"/><ellipse cx="4.9" cy="10.3" rx="2" ry="2.5" fill="currentColor" transform="rotate(-18 4.9 10.3)"/><ellipse cx="9.4" cy="6.6" rx="2" ry="2.6" fill="currentColor" transform="rotate(-6 9.4 6.6)"/><ellipse cx="14.6" cy="6.6" rx="2" ry="2.6" fill="currentColor" transform="rotate(6 14.6 6.6)"/><ellipse cx="19.1" cy="10.3" rx="2" ry="2.5" fill="currentColor" transform="rotate(18 19.1 10.3)"/></svg>
+      </span>
+      <span class="brand-text">
+        <strong data-i18n="brand.name">Purrfect</strong>
+        <small data-i18n="brand.tag">a little cat break</small>
+      </span>
+    </a>
+
+    <nav class="site-nav" aria-label="Sections">
+      <a href="#play" data-i18n="nav.play">Play</a>
+      <a href="#games" data-i18n="nav.games">Mini game</a>
+      <a href="#atlas" data-i18n="nav.atlas">Cat atlas</a>
+      <a href="#journal" data-i18n="nav.journal">Journal</a>
+      <a href="#faq" data-i18n="nav.faq">FAQ</a>
+    </nav>
+
+    <div class="header-actions">
+      <button class="icon-btn" id="langBtn" type="button" data-i18n-attr="aria-label:ui.languageLabel" aria-label="Switch language">
+        <span data-i18n="ui.language">中文</span>
+      </button>
+      <button class="icon-btn" id="soundBtn" type="button" aria-pressed="true" data-i18n-attr="aria-label:ui.soundOn" aria-label="Sound on">
+        <svg class="i-on" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M4 9.5h3L12 5v14L7 14.5H4z" fill="currentColor"/><path d="M15.4 8.6a5 5 0 0 1 0 6.8M17.8 6.2a8.4 8.4 0 0 1 0 11.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <svg class="i-off" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M4 9.5h3L12 5v14L7 14.5H4z" fill="currentColor"/><path d="M16 9.5l4.5 5M20.5 9.5l-4.5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+      <button class="icon-btn" id="themeBtn" type="button" aria-pressed="false" data-i18n-attr="aria-label:ui.darkOn" aria-label="Switch to moonlight">
+        <svg class="i-sun" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><circle cx="12" cy="12" r="4.4" fill="currentColor"/><path d="M12 2.6v2.6M12 18.8v2.6M2.6 12h2.6M18.8 12h2.6M5.4 5.4l1.8 1.8M16.8 16.8l1.8 1.8M18.6 5.4l-1.8 1.8M7.2 16.8l-1.8 1.8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+        <svg class="i-moon" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M20 14.4A8.4 8.4 0 0 1 9.6 4 8.6 8.6 0 1 0 20 14.4Z" fill="currentColor"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <div class="hero-art" aria-hidden="true">
+      <svg viewBox="0 0 60 60" width="54" height="54"><g fill="currentColor" opacity=".55"><ellipse cx="14" cy="34" rx="6" ry="8" transform="rotate(-20 14 34)"/><ellipse cx="30" cy="14" rx="6" ry="8"/><ellipse cx="46" cy="34" rx="6" ry="8" transform="rotate(20 46 34)"/><ellipse cx="22" cy="50" rx="5" ry="7" transform="rotate(-10 22 50)"/><ellipse cx="38" cy="50" rx="5" ry="7" transform="rotate(10 38 50)"/></g></svg>
+      <svg viewBox="0 0 64 64" width="56" height="56"><g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><circle cx="32" cy="32" r="17"/><path d="M32 15c6 8 6 26 0 34M15 32c8 6 26 6 34 0"/></g></svg>
+    </div>
+    <h1 data-i18n="hero.title" data-i18n-html>Pet the <em>Cat</em> online</h1>
+    <p data-i18n="hero.sub">A minute with a cat, right in your browser.</p>
+    <div class="hero-cta">
+      <a class="btn btn-primary" href="#play" data-i18n="hero.cta">Start petting</a>
+      <span class="hero-hint" data-i18n="hero.hint">Stroke with a mouse or finger.</span>
+    </div>
+  </section>
+
+  <section class="play-section" id="play">
+    <div class="play-grid">
+      <div class="stage-column">
+        <div class="stage-frame" id="stageFrame">
+          <canvas id="stage" aria-label="A cat you can pet. Use the pointer to stroke it, or press space, T and P on a keyboard."></canvas>
+
+          <div class="stage-hud">
+            <div class="cat-chip">
+              <span class="cat-chip-name" id="catName">Black Cat</span>
+              <span class="bond-pill">
+                <span id="bondLevel" data-i18n="bond.0">Shy</span>
+                <span class="bond-bar"><i id="bondBar"></i></span>
+              </span>
+              <span class="mood-pill" id="moodPill">
+                <span class="mood-face" id="moodFace" aria-hidden="true">🙂</span>
+                <span class="mood-bar"><i id="moodBar"></i></span>
+              </span>
+            </div>
+            <div class="stage-hud-right">
+              <button class="hud-btn" id="hudSound" type="button" aria-label="Sound">
+                <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M4 9.5h3L12 5v14L7 14.5H4z" fill="currentColor"/><path d="M15.4 8.6a5 5 0 0 1 0 6.8M17.8 6.2a8.4 8.4 0 0 1 0 11.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+              </button>
+              <button class="hud-btn" id="hudScene" type="button" aria-label="Change scene">
+                <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M3.5 17.5 9 9l4 5.2L16 10l4.5 7.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="8" cy="6.5" r="2" fill="currentColor"/></svg>
+              </button>
+              <button class="hud-btn" id="hudShare" type="button" aria-label="Share">
+                <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M12 15V4m0 0L8 8m4-4 4 4M5 14v5h14v-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="combo-badge" id="comboBadge" hidden>
+            <strong id="comboNum">1</strong><span data-i18n="stage.combo">combo</span>
+          </div>
+          <div class="stage-toasts" id="toasts" aria-live="polite"></div>
+          <p class="stage-hint" id="toolHint" data-i18n="stage.toolHint.hand">Rub slowly behind the ears, then down the back.</p>
+        </div>
+
+        <div class="toolbar">
+          <div class="toolbar-row">
+            <div class="tool-group" role="group" aria-labelledby="toolsLabel">
+              <span class="tool-label" id="toolsLabel" data-i18n="stage.tools">Petting tools</span>
+              <div class="chips" id="toolChips">
+                <button class="chip is-active" data-tool="hand" type="button">
+                  <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M8.5 11V5.6a1.6 1.6 0 0 1 3.2 0V11m0-1.2a1.6 1.6 0 0 1 3.2 0V12m0-1a1.6 1.6 0 0 1 3.2 0v4.3c0 3-2.4 5.2-5.4 5.2h-1.4c-2.2 0-3.6-1-4.7-2.6L4.2 14c-.8-1.2.8-2.6 1.9-1.7L8.5 14V7.6a1.6 1.6 0 0 0-3.2 0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  <span data-i18n="stage.hand">Hand</span>
+                </button>
+                <button class="chip" data-tool="wand" type="button">
+                  <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 20 14 10" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M15.5 3.5c1.8 1 2.6 2.6 2.2 4.6M19 6.6c1.2 1.6 1.2 3.2.2 4.8M13.4 6.2c-.6 1.7-.2 3.2 1 4.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                  <span data-i18n="stage.wand">Feather wand</span>
+                </button>
+                <button class="chip" data-tool="laser" type="button">
+                  <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="3.2" fill="currentColor"/><circle cx="12" cy="12" r="7.4" fill="none" stroke="currentColor" stroke-width="1.4" opacity=".55"/><circle cx="12" cy="12" r="10.4" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".25"/></svg>
+                  <span data-i18n="stage.laser">Laser dot</span>
+                </button>
+                <button class="chip" data-tool="treat" type="button">
+                  <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M3 12c3-4 8-5 12-3l6-3-3 6 3 6-6-3c-4 2-9 1-12-3Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><circle cx="8" cy="11.4" r="1.1" fill="currentColor"/></svg>
+                  <span data-i18n="stage.treat">Fish treat</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="toolbar-row">
+            <div class="tool-group" role="group" aria-labelledby="snacksLabel">
+              <span class="tool-label" id="snacksLabel" data-i18n="stage.snacks">Snacks</span>
+              <div class="chips" id="treatChips"></div>
+            </div>
+          </div>
+
+          <div class="toolbar-row toolbar-row-split">
+            <div class="tool-group">
+              <span class="tool-label" data-i18n="stage.accessories">Accessories</span>
+              <div class="chips" id="accChips"></div>
+            </div>
+            <div class="size-control">
+              <label for="sizeRange" data-i18n="stage.size">Cat size</label>
+              <input type="range" id="sizeRange" min="76" max="124" value="100" step="2">
+            </div>
+          </div>
+
+          <div class="toolbar-row toolbar-actions">
+            <button class="btn btn-soft" id="catPickerBtn" type="button">
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 9.5 5.6 5l3 2.4h6.8L18.4 5 20 9.5c0 5.5-3.6 9-8 9s-8-3.5-8-9Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="9.2" cy="11.4" r="1.1" fill="currentColor"/><circle cx="14.8" cy="11.4" r="1.1" fill="currentColor"/></svg>
+              <span data-i18n="stage.choose">Choose a cat</span>
+            </button>
+            <button class="btn btn-soft" id="sceneBtn" type="button">
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M3.5 17.5 9 9l4 5.2L16 10l4.5 7.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="8" cy="6.5" r="2" fill="currentColor"/></svg>
+              <span data-i18n="stage.scene">Change scene</span>
+            </button>
+            <button class="btn btn-soft" id="shareBtn" type="button">
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 15V4m0 0L8 8m4-4 4 4M5 14v5h14v-5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span data-i18n="ui.share">Share</span>
+            </button>
+            <button class="btn btn-soft" id="gameBtnToolbar" type="button">
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M15 15l5 5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="8.6" cy="9.6" r="1" fill="currentColor"/><circle cx="12.4" cy="9.6" r="1" fill="currentColor"/><path d="M9 12.6c1 .8 2 .8 3 0" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+              <span data-i18n="game.play">Find the cat</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <aside class="journal" id="journal" aria-labelledby="journalTitle">
+        <div class="journal-head">
+          <h2 id="journalTitle" data-i18n="journal.title">Petting journal</h2>
+          <span class="journal-saved" data-i18n="journal.saved">Saved in this browser</span>
+        </div>
+
+        <div class="daily-card" id="dailyCard">
+          <div class="daily-head">
+            <span class="daily-kicker" data-i18n="daily.kicker">Today's cat</span>
+            <span class="streak-badge" id="streakBadge">🔥 0</span>
+          </div>
+          <div class="daily-body">
+            <div class="daily-thumb" id="dailyThumb" aria-hidden="true"></div>
+            <div class="daily-copy">
+              <strong id="dailyCatName">—</strong>
+              <p id="dailyLine">—</p>
+            </div>
+          </div>
+          <div class="streak-dots" id="streakDots" aria-hidden="true"></div>
+          <button class="btn btn-primary daily-btn" id="dailyClaim" type="button" data-i18n="daily.claim">Collect today's cat</button>
+        </div>
+
+        <dl class="stat-grid">
+          <div><dt data-i18n="journal.strokes">Total strokes</dt><dd id="statStrokes">0</dd></div>
+          <div><dt data-i18n="journal.time">Time together</dt><dd id="statTime">0s</dd></div>
+          <div><dt data-i18n="journal.combo">Best combo</dt><dd id="statCombo">0</dd></div>
+          <div><dt data-i18n="journal.treats">Treats fed</dt><dd id="statTreats">0</dd></div>
+          <div><dt data-i18n="journal.butt">Butt pats</dt><dd id="statButt">0</dd></div>
+          <div><dt data-i18n="journal.pounces">Pounces</dt><dd id="statPounce">0</dd></div>
+          <div><dt data-i18n="journal.tail">Tail pulls</dt><dd id="statTail">0</dd></div>
+          <div><dt data-i18n="journal.ears">Ear scratches</dt><dd id="statEars">0</dd></div>
+        </dl>
+
+        <div class="collection">
+          <div class="collection-head">
+            <h3><span data-i18n="journal.collection">Cat collection</span> <span class="count" id="collectionCount">0 / 13</span></h3>
+          </div>
+          <ul class="collection-list" id="collectionList"></ul>
+        </div>
+
+        <div class="discoveries">
+          <h3 data-i18n="journal.discoveries">Discoveries</h3>
+          <ul class="badge-list" id="discoveryList"></ul>
+        </div>
+
+        <button class="link-btn" id="resetBtn" type="button" data-i18n="ui.reset">Reset journal</button>
+      </aside>
+    </div>
+  </section>
+
+  <section class="section" id="how">
+    <header class="section-head">
+      <h2 data-i18n="how.title">How to play</h2>
+    </header>
+    <ol class="step-grid" id="stepGrid"></ol>
+  </section>
+
+  <section class="section" id="games">
+    <header class="section-head">
+      <h2 data-i18n="game.title">Find the cat</h2>
+      <p data-i18n="game.sub">Three attic rooms, a pile of clutter, and cats who are extremely good at hiding.</p>
+    </header>
+    <div class="game-teaser">
+      <div class="teaser-art" aria-hidden="true">
+        <canvas id="teaserCanvas" width="240" height="170"></canvas>
+      </div>
+      <div class="teaser-copy">
+        <h3 data-i18n="game.cardTitle">A short hidden-object round</h3>
+        <p data-i18n="game.cardText">Play a few rounds, then come back to petting: every cat you spot pays out in fish treats and grows your bond.</p>
+        <ul class="teaser-facts" id="gameFacts"></ul>
+        <button class="btn btn-primary" id="gameBtn" type="button" data-i18n="game.play">Find the cat</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="atlas">
+    <header class="section-head">
+      <h2 data-i18n="atlas.title">The cat atlas</h2>
+      <p data-i18n="atlas.sub">Thirteen coats and breeds, painted from scratch in the browser.</p>
+    </header>
+    <div class="atlas-grid" id="atlasGrid"></div>
+  </section>
+
+  <section class="section" id="places">
+    <header class="section-head">
+      <h2 data-i18n="places.title">Where can you pet a cat?</h2>
+      <p data-i18n="places.sub">Take a cat break at home, after class, or somewhere you can only imagine.</p>
+    </header>
+    <div class="place-grid" id="placeGrid"></div>
+  </section>
+
+  <section class="section" id="faq">
+    <header class="section-head">
+      <h2 data-i18n="faq.title">Questions, answered</h2>
+    </header>
+    <div class="faq-list" id="faqList"></div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <div>
+      <strong data-i18n="brand.name">Purrfect</strong>
+      <p data-i18n="footer.note">A fan-made cat corner.</p>
+    </div>
+    <p class="footer-fine" data-i18n="footer.made">Hand-built with canvas, no frameworks, no tracking.</p>
+  </div>
+</footer>
+
+<!-- pickers -->
+<dialog class="sheet" id="catDialog" aria-labelledby="catDialogTitle">
+  <div class="sheet-head">
+    <h2 id="catDialogTitle" data-i18n="stage.choose">Choose a cat</h2>
+    <button class="sheet-close" data-close type="button" aria-label="Close">×</button>
+  </div>
+  <div class="cat-picker-grid" id="catPickerGrid"></div>
+</dialog>
+
+<dialog class="sheet" id="sceneDialog" aria-labelledby="sceneDialogTitle">
+  <div class="sheet-head">
+    <h2 id="sceneDialogTitle" data-i18n="stage.scene">Change scene</h2>
+    <button class="sheet-close" data-close type="button" aria-label="Close">×</button>
+  </div>
+  <div class="scene-picker-grid" id="scenePickerGrid"></div>
+  <label class="upload-row">
+    <span data-i18n="stage.custom">Upload a photo</span>
+    <input type="file" id="photoInput" accept="image/*">
+  </label>
+</dialog>
+
+<dialog class="sheet" id="shareDialog" aria-labelledby="shareDialogTitle">
+  <div class="sheet-head">
+    <h2 id="shareDialogTitle" data-i18n="ui.shareTitle">Share this cat break</h2>
+    <button class="sheet-close" data-close type="button" aria-label="Close">×</button>
+  </div>
+  <div class="share-body">
+    <canvas id="postcard" width="1400" height="980" aria-hidden="true"></canvas>
+    <div class="share-actions">
+      <button class="btn btn-primary" id="downloadPostcard" type="button" data-i18n="ui.postcard">Save postcard</button>
+      <button class="btn btn-soft" id="copyLink" type="button" data-i18n="ui.copyLink">Copy link</button>
+      <button class="btn btn-soft" id="shareNative" type="button" hidden data-i18n="ui.share">Share</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog class="sheet game-sheet" id="gameDialog" aria-labelledby="gameDialogTitle">
+  <div class="sheet-head">
+    <h2 id="gameDialogTitle" data-i18n="game.title">Find the cat</h2>
+    <button class="sheet-close" data-close type="button" aria-label="Close">×</button>
+  </div>
+  <div class="game-hud">
+    <span class="game-stat"><span data-i18n="game.level">Level</span><b id="gameLevel">1/3</b></span>
+    <span class="game-stat"><span data-i18n="game.found">Found</span><b id="gameFound">0/4</b></span>
+    <span class="game-stat"><span data-i18n="game.time">Time</span><b id="gameTime">50s</b></span>
+    <div class="game-hud-actions">
+      <button class="chip" id="gameHint" type="button"><span data-i18n="game.hint">Hint</span><b id="gameHints">1</b></button>
+      <button class="chip" id="gameRestart" type="button"><span data-i18n="game.restart">Restart</span></button>
+    </div>
+  </div>
+  <canvas id="gameCanvas" width="1000" height="620" aria-label="An attic full of clutter with cats hidden in it. Click a cat to find it."></canvas>
+  <p class="game-tip" id="gameTip" data-i18n="game.tip">Click the cats hiding in the clutter. A wrong click costs three seconds.</p>
+</dialog>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

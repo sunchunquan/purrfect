@@ -1,0 +1,19 @@
+{
+  "name": "Purrfect — Pet a Virtual Cat",
+  "short_name": "Purrfect",
+  "description": "A little cat break in your browser: 13 cats, three snacks, daily cat cards and a hidden-object mini game, all saved in a petting journal.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#fff8f0",
+  "theme_color": "#fff8f0",
+  "icons": [
+    {
+      "src": "assets/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
