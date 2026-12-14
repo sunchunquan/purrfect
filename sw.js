@@ -1,6 +1,6 @@
 /* Offline cache. Bump CACHE when shipping changes, otherwise browsers keep the old files. */
 
-const CACHE = 'purrfect-v2';
+const CACHE = 'purrfect-v3';
 const FILES = [
   './',
   './index.html',

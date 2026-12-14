@@ -92,6 +92,172 @@ function softBlob(ctx, x, y, r, color, alpha = 1) {
   ctx.restore();
 }
 
+/* ---------- 2.5D shading rig ----------
+   One key light from the upper left, one warm bounce from the floor.
+   Head, body, tail and paws all run through the same three passes
+   (sphere base -> form shadow -> lit rim) so the eye reads them as one solid object
+   instead of a stack of flat cut-outs. */
+
+const LIGHT = { x: -0.5, y: -0.866 };           // unit vector pointing at the key light
+const SHADOW_TINT = '48,30,36';
+const LIGHT_TINT = '255,250,240';
+const BOUNCE_TINT = '255,214,168';
+
+const rgba = (tint, a) => `rgba(${tint},${a})`;
+
+/* alpha for a colour that may already be an rgb() string (shadeHex output) or plain hex */
+function fade(color, a) {
+  if (color[0] === '#') return withAlpha(color, a);
+  const m = color.match(/rgba?\(([^)]+)\)/);
+  if (!m) return color;
+  const [r, g, b] = m[1].split(',').map((v) => v.trim());
+  return `rgba(${r},${g},${b},${a})`;
+}
+
+/* pale coats swallow a soft gradient, dark coats swallow a hard one.
+   This returns how much extra form shadow a given palette needs to still read as a cylinder. */
+function reliefK(pal) {
+  const l = luma(pal.base);
+  return l > 0.72 ? 1.22 : l > 0.55 ? 1.1 : l < 0.3 ? 0.9 : 1;
+}
+
+/* sphere-ish base: bright on the lit side, core colour in the middle, dark on the far side */
+function volumeBase(ctx, band, pal, lift = 0) {
+  const { cx, cy, rx, ry } = band;
+  const pale = luma(pal.base) > 0.72;
+  const g = ctx.createRadialGradient(
+    cx + LIGHT.x * rx * 0.58, cy + LIGHT.y * ry * 0.62, Math.min(rx, ry) * 0.1,
+    cx + LIGHT.x * rx * 0.12, cy + LIGHT.y * ry * 0.12, Math.max(rx, ry) * 1.22
+  );
+  g.addColorStop(0, shadeHex(pal.light, 0.06 + lift));
+  g.addColorStop(0.46, pal.base);
+  g.addColorStop(1, pale ? shadeHex(pal.shade, -0.07) : pal.shade);
+  return g;
+}
+
+/* soft elliptical falloff, used for every cast shadow */
+function softEllipseShadow(ctx, cx, cy, rx, ry, alpha, tint = SHADOW_TINT) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(1, ry / rx);
+  const g = ctx.createRadialGradient(0, 0, rx * 0.12, 0, 0, rx);
+  g.addColorStop(0, rgba(tint, alpha));
+  g.addColorStop(0.58, rgba(tint, alpha * 0.78));
+  g.addColorStop(1, rgba(tint, 0));
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(0, 0, rx, 0, TAU);
+  ctx.fill();
+  ctx.restore();
+}
+
+/* small glossy highlight — vinyl-toy specular, not a lens flare */
+function gloss(ctx, x, y, rx, ry, rot = 0, a = 0.42) {
+  const g = ctx.createRadialGradient(x, y, 0, x, y, Math.max(rx, ry));
+  g.addColorStop(0, `rgba(255,255,255,${a})`);
+  g.addColorStop(0.5, `rgba(255,255,255,${a * 0.42})`);
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.save();
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.ellipse(x, y, Math.max(0.1, rx), Math.max(0.1, ry), rot, 0, TAU);
+  ctx.fill();
+  ctx.restore();
+}
+
+/* coat patch with a feathered edge so markings sit *on* the volume instead of on top of it.
+   The gradient is built in a squashed space so the falloff follows the patch's own ellipse. */
+function softPatch(ctx, cx, cy, rx, ry, seed, wobble, color, alpha = 1, feather = 0.55) {
+  const p = blobPath(cx, cy, rx, ry, seed, wobble, 14);
+  ctx.save();
+  ctx.clip(p);
+  ctx.translate(cx, cy);
+  const sy = ry / Math.max(0.1, rx);
+  ctx.scale(1, sy);
+  const r = rx * 1.03;
+  const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
+  g.addColorStop(0, withAlpha(color, alpha));
+  g.addColorStop(feather, withAlpha(color, alpha * 0.94));
+  g.addColorStop(1, withAlpha(color, 0));
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, TAU);
+  ctx.fill();
+  ctx.restore();
+}
+
+/* The volume pass. Painted *after* the coat so patterns are shaded along with the fur,
+   then the same outline is nudged toward the light for a rim and away from it for a contact edge. */
+function volumeRelief(ctx, path, band, opt = {}) {
+  const { rim = 0.5, bounce = 0, ao = 0.2, dark = 0.3, light = 0.2, k = 1 } = opt;
+  const { cx, cy, rx, ry } = band;
+  const x0 = cx - rx * 1.5, y0 = cy - ry * 1.5, w = rx * 3, h = ry * 3;
+  const dk = Math.min(0.62, dark * k);
+  const oc = Math.min(0.3, ao * k);
+
+  ctx.save();
+  ctx.clip(path);
+
+  const lx = cx + LIGHT.x * rx, ly = cy + LIGHT.y * ry;
+  const sx = cx - LIGHT.x * rx * 1.05, sy = cy - LIGHT.y * ry * 1.05;
+
+  const g = ctx.createLinearGradient(lx, ly, sx, sy);
+  g.addColorStop(0, rgba(LIGHT_TINT, light));
+  g.addColorStop(0.34, rgba(LIGHT_TINT, 0));
+  g.addColorStop(0.64, rgba(SHADOW_TINT, 0));
+  g.addColorStop(1, rgba(SHADOW_TINT, dk));
+  ctx.fillStyle = g;
+  ctx.fillRect(x0, y0, w, h);
+
+  // the terminator curls around the form instead of cutting straight across it:
+  // a small radial pocket on the shadow side is enough (and much cheaper than a full-canvas pass)
+  const tg = ctx.createRadialGradient(sx, sy, Math.min(rx, ry) * 0.2, sx, sy, Math.max(rx, ry) * 0.95);
+  tg.addColorStop(0, rgba(SHADOW_TINT, dk * 0.5));
+  tg.addColorStop(1, rgba(SHADOW_TINT, 0));
+  ctx.fillStyle = tg;
+  ctx.fillRect(sx - rx, sy - ry, rx * 2.2, ry * 2.2);
+
+  if (oc > 0) {
+    // contact occlusion is folded into the bottom of the key gradient's fill area to save a pass
+    const ag = ctx.createLinearGradient(0, cy + ry * 0.28, 0, cy + ry);
+    ag.addColorStop(0, rgba(SHADOW_TINT, 0));
+    ag.addColorStop(1, rgba(SHADOW_TINT, oc));
+    ctx.fillStyle = ag;
+    ctx.fillRect(cx - rx, cy + ry * 0.26, rx * 2, ry * 0.76);
+  }
+
+  if (bounce > 0) {
+    // only the bottom third is touched, so the fill stays small
+    const bg = ctx.createLinearGradient(0, cy + ry * 0.42, 0, cy + ry);
+    bg.addColorStop(0, rgba(BOUNCE_TINT, 0));
+    bg.addColorStop(1, rgba(BOUNCE_TINT, bounce));
+    ctx.fillStyle = bg;
+    ctx.fillRect(cx - rx, cy + ry * 0.4, rx * 2, ry * 0.62);
+  }
+
+  // rim light: the stroke colour itself fades along the light axis, so only the lit contour lights up
+  const rg = ctx.createLinearGradient(lx, ly, sx, sy);
+  rg.addColorStop(0, rgba(LIGHT_TINT, rim));
+  rg.addColorStop(0.2, rgba(LIGHT_TINT, rim * 0.34));
+  rg.addColorStop(0.4, rgba(LIGHT_TINT, 0));
+  ctx.strokeStyle = rg;
+  ctx.lineWidth = 6;
+  ctx.lineJoin = 'round';
+  ctx.stroke(path);
+
+  // contact edge on the far side, so the silhouette does not melt into the backdrop
+  const dg = ctx.createLinearGradient(sx, sy, lx, ly);
+  dg.addColorStop(0, rgba('40,24,30', 0.22));
+  dg.addColorStop(0.42, rgba('40,24,30', 0.06));
+  dg.addColorStop(0.62, rgba('40,24,30', 0));
+  ctx.strokeStyle = dg;
+  ctx.lineWidth = 9;
+  ctx.stroke(path);
+
+  ctx.restore();
+}
+
+
 /* ---------- geometry ---------- */
 
 export function buildGeometry(cat, st) {
@@ -123,8 +289,8 @@ export function buildGeometry(cat, st) {
       { x: 546, w: 50 }
     ],
     hindFeet: [
-      { x: 388, y: 544, rx: 44, ry: 21 },
-      { x: 612, y: 544, rx: 44, ry: 21 }
+      { x: 412, y: 546, rx: 36, ry: 18 },
+      { x: 588, y: 546, rx: 36, ry: 18 }
     ],
     muzzle: { cx: headCX, cy: headCY + 52 },
     neck: { x: headCX, y: headCY + 100 },
@@ -165,14 +331,6 @@ function bodySilhouette() {
   return p;
 }
 
-function coatGradient(ctx, pal, y0 = 306, y1 = 560) {
-  const g = ctx.createLinearGradient(356, y0, 660, y1);
-  g.addColorStop(0, pal.light);
-  g.addColorStop(0.38, pal.base);
-  g.addColorStop(1, pal.shade);
-  return g;
-}
-
 /* ---------- tail ---------- */
 
 function tailRibbon(pts) {
@@ -203,6 +361,14 @@ function drawTail(ctx, geom, cat, st) {
   const path = tailRibbon(pts);
   const tip = pts[pts.length - 1];
 
+  // a whisper of a shadow where the tail crosses the body, kept tight so it never reads as an outline
+  ctx.save();
+  ctx.translate(4, 5);
+  ctx.globalAlpha = 0.05;
+  ctx.fillStyle = '#302026';
+  ctx.fill(path);
+  ctx.restore();
+
   const g = ctx.createLinearGradient(pts[0].x, pts[0].y, tip.x, tip.y);
   g.addColorStop(0, pal.base);
   g.addColorStop(cat.pattern === 'point' ? 0.42 : 0.5, pal.base);
@@ -212,18 +378,33 @@ function drawTail(ctx, geom, cat, st) {
   ctx.save();
   ctx.clip(path);
 
-  // roundness: light upper edge, darker underside
+  // tube falloff: several soft passes instead of one hard edge, so the tail reads round
   ctx.lineCap = 'round';
-  ctx.strokeStyle = 'rgba(255,255,255,.14)';
-  ctx.lineWidth = 9;
-  ctx.beginPath();
-  pts.forEach((p, i) => (i ? ctx.lineTo(p.x + 8, p.y - 4) : ctx.moveTo(p.x + 8, p.y - 4)));
-  ctx.stroke();
-  ctx.strokeStyle = 'rgba(0,0,0,.1)';
-  ctx.lineWidth = 10;
-  ctx.beginPath();
-  pts.forEach((p, i) => (i ? ctx.lineTo(p.x - 8, p.y + 4) : ctx.moveTo(p.x - 8, p.y + 4)));
-  ctx.stroke();
+  [
+    { w: 17, a: 0.03, dx: 5, dy: -2.5 },
+    { w: 10, a: 0.06, dx: 6.5, dy: -3.2 },
+    { w: 4.5, a: 0.1, dx: 8, dy: -4 }
+  ].forEach(({ w, a, dx, dy }) => {
+    ctx.globalAlpha = a;
+    ctx.strokeStyle = '#fffaf0';
+    ctx.lineWidth = w;
+    ctx.beginPath();
+    pts.forEach((p, i) => (i ? ctx.lineTo(p.x + dx, p.y + dy) : ctx.moveTo(p.x + dx, p.y + dy)));
+    ctx.stroke();
+  });
+  [
+    { w: 20, a: 0.06, dx: -5, dy: 3 },
+    { w: 11, a: 0.09, dx: -7, dy: 3.6 },
+    { w: 5, a: 0.13, dx: -8.5, dy: 4.2 }
+  ].forEach(({ w, a, dx, dy }) => {
+    ctx.globalAlpha = a;
+    ctx.strokeStyle = '#301e24';
+    ctx.lineWidth = w;
+    ctx.beginPath();
+    pts.forEach((p, i) => (i ? ctx.lineTo(p.x + dx, p.y + dy) : ctx.moveTo(p.x + dx, p.y + dy)));
+    ctx.stroke();
+  });
+  ctx.globalAlpha = 1;
 
   if (cat.pattern === 'mackerel') {
     ctx.globalAlpha = 0.3;
@@ -244,6 +425,11 @@ function drawTail(ctx, geom, cat, st) {
     softBlob(ctx, pts[16].x, pts[16].y, 22, pal.patchA);
     softBlob(ctx, pts[22].x, pts[22].y, 18, pal.patchB);
   }
+
+  // specular run near the tip
+  ctx.globalAlpha = 1;
+  const s = pts[pts.length - 5];
+  gloss(ctx, s.x + 6, s.y - 4, 10, 16, -0.7, 0.18);
   ctx.restore();
 }
 
@@ -264,16 +450,10 @@ function furBand(ctx, x0, x1, y, sag, h, color, alpha) {
 function bodyMarkings(ctx, geom, cat) {
   const pal = cat.palette;
 
-  // volumetric shading first
-  const top = ctx.createLinearGradient(0, 330, 0, 420);
-  top.addColorStop(0, 'rgba(255,255,255,.18)');
-  top.addColorStop(1, 'rgba(255,255,255,0)');
-  ctx.fillStyle = top;
-  ctx.fillRect(330, 330, 340, 100);
-
+  // belly fur reads lighter, but it now rides on the volume pass instead of being a flat wash
   const belly = ctx.createLinearGradient(400, 430, 600, 560);
   belly.addColorStop(0, 'rgba(255,255,255,0)');
-  belly.addColorStop(1, cat.pattern === 'point' ? 'rgba(255,255,255,0)' : 'rgba(255,255,255,.22)');
+  belly.addColorStop(1, cat.pattern === 'point' ? 'rgba(255,255,255,0)' : 'rgba(255,255,255,.14)');
   ctx.fillStyle = belly;
   ctx.fillRect(330, 430, 340, 135);
 
@@ -285,8 +465,8 @@ function bodyMarkings(ctx, geom, cat) {
     [-1, 1].forEach((sgn) => {
       [352, 386, 420, 454].forEach((y, i) => {
         const inset = 6 + i * 3;
-        ctx.globalAlpha = 0.3 - i * 0.015;
-        ctx.lineWidth = 8.5 - i * 0.7;
+        ctx.globalAlpha = 0.42 - i * 0.02;
+        ctx.lineWidth = 9 - i * 0.7;
         ctx.beginPath();
         ctx.moveTo(500 + sgn * (146 - inset), y + 24);
         ctx.quadraticCurveTo(500 + sgn * (132 - inset), y + 6, 500 + sgn * (108 - inset), y - 2);
@@ -315,7 +495,7 @@ function bodyMarkings(ctx, geom, cat) {
   if (cat.pattern === 'calico') {
     const spots = [[404, 356, 60], [596, 392, 64], [436, 470, 54], [604, 492, 46], [372, 452, 40]];
     spots.forEach(([x, y, r], i) => {
-      fillPath(ctx, blobPath(x, y, r, r * 0.9, seedOf(cat.id) + i * 13, 0.3, 14), i % 2 ? pal.patchA : pal.patchB);
+      softPatch(ctx, x, y, r, r * 0.9, seedOf(cat.id) + i * 13, 0.3, i % 2 ? pal.patchA : pal.patchB, 0.95, 0.92);
     });
   }
 
@@ -323,10 +503,8 @@ function bodyMarkings(ctx, geom, cat) {
     const rnd = mulberry32(seedOf(cat.id) + 7);
     for (let i = 0; i < 15; i++) {
       const x = 366 + rnd() * 268, y = 344 + rnd() * 194, r = 14 + rnd() * 26;
-      ctx.globalAlpha = 0.8;
-      fillPath(ctx, blobPath(x, y, r, r * 0.88, seedOf(cat.id) + i, 0.4, 12), i % 2 ? pal.patchA : pal.patchB);
+      softPatch(ctx, x, y, r, r * 0.88, seedOf(cat.id) + i, 0.4, i % 2 ? pal.patchA : pal.patchB, 0.8, 0.78);
     }
-    ctx.globalAlpha = 1;
   }
 
   if (cat.pattern === 'point') {
@@ -339,25 +517,89 @@ function bodyMarkings(ctx, geom, cat) {
     ctx.globalAlpha = 1;
   }
 
-  // occlusion under the chin + where the body meets the floor
-  softBlob(ctx, 500, 344, 108, 'rgba(58,38,40,1)', 0.13);
+  // occlusion where the chest meets the floor; the volume pass adds the rest
   const ao = ctx.createLinearGradient(0, 512, 0, 560);
   ao.addColorStop(0, 'rgba(58,38,40,0)');
-  ao.addColorStop(1, 'rgba(58,38,40,.22)');
+  ao.addColorStop(1, 'rgba(58,38,40,.16)');
   ctx.fillStyle = ao;
   ctx.fillRect(330, 512, 340, 48);
+}
+
+/* body structure: chest plate, haunches, and the shadow the forelegs drop on the chest */
+function bodyStructure(ctx, geom, cat, body) {
+  ctx.save();
+  ctx.clip(body);
+
+  // chest sits forward of the shoulders, so it catches a little more light
+  const cp = ctx.createRadialGradient(geom.chest.x - 16, geom.chest.y + 30, 6, geom.chest.x + 6, geom.chest.y + 46, 156);
+  cp.addColorStop(0, 'rgba(255,250,240,.16)');
+  cp.addColorStop(0.55, 'rgba(255,250,240,.05)');
+  cp.addColorStop(1, 'rgba(255,250,240,0)');
+  ctx.fillStyle = cp;
+  ctx.fillRect(336, 326, 330, 236);
+
+  // near haunch lit, far haunch in shadow
+  gloss(ctx, 416, 468, 64, 48, 0.18, 0.1);
+  softEllipseShadow(ctx, 598, 486, 76, 56, 0.14);
+
+  // a long soft sheen down the lit flank, the body's equivalent of the crown highlight
+  gloss(ctx, 432, 410, 46, 96, 0.22, 0.08);
+
+  // the paws are in front of the chest, so they need to darken what they cover
+  softEllipseShadow(ctx, 432, 508, 28, 50, 0.14);
+  softEllipseShadow(ctx, 570, 508, 28, 50, 0.12);
+
+  ctx.restore();
 }
 
 /* ---------- legs ---------- */
 
 function drawHindFeet(ctx, geom, cat) {
   const pal = cat.palette;
-  geom.hindFeet.forEach((f) => {
+  const dark = cat.pattern === 'point' ? pal.marking : shadeHex(pal.base, -0.07);
+
+  geom.hindFeet.forEach((f, i) => {
     const p = blobPath(f.x, f.y, f.rx, f.ry, seedOf(cat.id) + 71, 0.05, 16);
-    fillPath(ctx, p, cat.pattern === 'point' ? pal.marking : shadeHex(pal.base, -0.13));
-    ctx.globalAlpha = 0.26;
-    fillPath(ctx, ellipsePath(f.x - 3, f.y - 8, f.rx * 0.6, f.ry * 0.48), pal.light);
-    ctx.globalAlpha = 1;
+
+    // these paws sit behind the chest, so they get their own contact shadow and a dimmer key
+    softEllipseShadow(ctx, f.x + 6, f.y + 12, f.rx * 1.15, f.ry * 0.62, 0.16);
+
+    const g = ctx.createRadialGradient(
+      f.x - f.rx * 0.4, f.y - f.ry * 0.5, 4,
+      f.x - f.rx * 0.1, f.y, f.rx * 1.4
+    );
+    g.addColorStop(0, shadeHex(dark, 0.07));
+    g.addColorStop(0.55, dark);
+    g.addColorStop(1, shadeHex(dark, -0.09));
+
+    ctx.save();
+    ctx.globalAlpha = 0.97;
+    fillPath(ctx, p, g);
+    ctx.clip(p);
+    // lit rim on the upper left, warm bounce from the floor along the bottom
+    ctx.save();
+    ctx.translate(-2, -2.6);
+    ctx.strokeStyle = 'rgba(255,248,236,.2)';
+    ctx.lineWidth = 8;
+    ctx.stroke(p);
+    ctx.restore();
+    const bg = ctx.createLinearGradient(0, f.y + f.ry * 0.1, 0, f.y + f.ry);
+    bg.addColorStop(0, 'rgba(255,214,168,0)');
+    bg.addColorStop(1, 'rgba(255,214,168,.18)');
+    ctx.fillStyle = bg;
+    ctx.fillRect(f.x - f.rx * 1.5, f.y + f.ry * 0.1, f.rx * 3, f.ry);
+    ctx.restore();
+
+    // toe creases
+    ctx.strokeStyle = luma(dark) < 0.34 ? 'rgba(255,242,232,.16)' : 'rgba(56,36,40,.2)';
+    ctx.lineWidth = 2;
+    [-1, 1].forEach((s) => {
+      ctx.beginPath();
+      ctx.moveTo(f.x + s * 12, f.y - 4);
+      ctx.lineTo(f.x + s * 10, f.y + 9);
+      ctx.stroke();
+    });
+    if (i === 0) gloss(ctx, f.x - 14, f.y - 7, 12, 6, -0.25, 0.2);
   });
 }
 
@@ -368,34 +610,65 @@ function drawFrontLegs(ctx, geom, cat) {
   // contact shadow so the paws sit in the fur instead of floating
   softBlob(ctx, 500, 544, 78, 'rgba(58,38,40,1)', 0.11);
 
-  geom.foreLegs.forEach((leg) => {
+  geom.foreLegs.forEach((leg, i) => {
     const w = leg.w;
     const p = new Path2D();
-    const top = 512;
+    const top = 488;
     p.moveTo(leg.x - w / 2, top + 6);
-    p.bezierCurveTo(leg.x - w / 2 - 7, 528, leg.x - w / 2 - 7, 541, leg.x - w / 2 + 3, 546);
+    p.bezierCurveTo(leg.x - w / 2 - 7, 516, leg.x - w / 2 - 7, 541, leg.x - w / 2 + 3, 546);
     p.quadraticCurveTo(leg.x, 550, leg.x + w / 2 - 3, 546);
-    p.bezierCurveTo(leg.x + w / 2 + 7, 541, leg.x + w / 2 + 7, 528, leg.x + w / 2, top + 6);
+    p.bezierCurveTo(leg.x + w / 2 + 7, 541, leg.x + w / 2 + 7, 516, leg.x + w / 2, top + 6);
     p.quadraticCurveTo(leg.x, top - 6, leg.x - w / 2, top + 6);
     p.closePath();
 
-    const g = ctx.createLinearGradient(leg.x, 508, leg.x, 550);
+    // each paw drops its own little shadow onto the floor
+    softEllipseShadow(ctx, leg.x + 5, 552, w * 0.95, 12, 0.15);
+
+    const base = cat.pattern === 'point' ? shadeHex(pal.marking, 0.1) : pal.base;
+    const g = ctx.createLinearGradient(leg.x, 466, leg.x, 550);
     g.addColorStop(0, withAlpha(pal.base, 0));
-    g.addColorStop(0.4, withAlpha(pal.base, 0.75));
-    g.addColorStop(1, cat.pattern === 'point' ? shadeHex(pal.marking, 0.1) : pal.base);
+    g.addColorStop(0.34, fade(shadeHex(pal.base, 0.04), 0.9));
+    g.addColorStop(1, shadeHex(base, 0.04));
     fillPath(ctx, p, g);
 
+    ctx.save();
+    ctx.clip(p);
+
+    // cylinder shading: lit on the left face, turning dark on the right
+    const cyl = ctx.createLinearGradient(leg.x - w * 0.7, 0, leg.x + w * 0.7, 0);
+    cyl.addColorStop(0, 'rgba(255,250,240,.22)');
+    cyl.addColorStop(0.42, 'rgba(255,250,240,0)');
+    cyl.addColorStop(0.72, 'rgba(48,30,36,0)');
+    cyl.addColorStop(1, 'rgba(48,30,36,.24)');
+    ctx.fillStyle = cyl;
+    ctx.fill(p);
+
     if (sock) {
-      ctx.save();
-      ctx.clip(p);
       ctx.globalAlpha = 0.95;
       ctx.fillStyle = pal.belly;
       ctx.fillRect(leg.x - w, 528, w * 2, 26);
-      ctx.restore();
+      ctx.globalAlpha = 1;
     }
 
+    // warm bounce where the paw meets the floor
+    const bg = ctx.createLinearGradient(0, 538, 0, 550);
+    bg.addColorStop(0, 'rgba(255,214,168,0)');
+    bg.addColorStop(1, 'rgba(255,214,168,.24)');
+    ctx.fillStyle = bg;
+    ctx.fillRect(leg.x - w, 536, w * 2, 16);
+    ctx.restore();
+
+    // rim on the lit edge of the paw
+    ctx.save();
+    ctx.translate(-2.4, -2.2);
+    ctx.strokeStyle = 'rgba(255,250,240,.26)';
+    ctx.lineWidth = 6;
+    ctx.lineJoin = 'round';
+    ctx.stroke(p);
+    ctx.restore();
+
     // toe lines — lighter on dark coats so the paw still reads
-    ctx.strokeStyle = luma(pal.base) < 0.34 ? 'rgba(255,242,232,.26)' : 'rgba(56,36,40,.3)';
+    ctx.strokeStyle = luma(base) < 0.34 ? 'rgba(255,242,232,.26)' : 'rgba(56,36,40,.3)';
     ctx.lineWidth = 2.4;
     [-11, 0, 11].forEach((dx) => {
       ctx.beginPath();
@@ -403,12 +676,14 @@ function drawFrontLegs(ctx, geom, cat) {
       ctx.lineTo(leg.x + dx, 547);
       ctx.stroke();
     });
+
+    if (i === 0) gloss(ctx, leg.x - 8, 538, 9, 5, -0.2, 0.22);
   });
 
   // soft dark seam between the paws
   const seam = ctx.createLinearGradient(486, 0, 514, 0);
   seam.addColorStop(0, 'rgba(40,26,30,0)');
-  seam.addColorStop(0.5, 'rgba(40,26,30,.2)');
+  seam.addColorStop(0.5, 'rgba(40,26,30,.24)');
   seam.addColorStop(1, 'rgba(40,26,30,0)');
   ctx.fillStyle = seam;
   ctx.fillRect(486, 512, 28, 36);
@@ -443,6 +718,32 @@ function softenPath(ctx, path, color, width = 9) {
   ctx.restore();
 }
 
+/* facial structure: sockets, brow, cheeks, chin.
+   These five soft patches are what turn a shaded oval into a face — without them
+   the eyes float on a smooth egg no matter how nice the gradient is. */
+function faceStructure(ctx, geom, cat) {
+  const h = geom.head;
+  const eyeY = h.cy + 10;
+
+  // eye sockets
+  [-43, 43].forEach((dx) => {
+    softEllipseShadow(ctx, h.cx + dx, eyeY + 2, 27, 17, 0.16);
+  });
+
+  // brow ridge
+  softEllipseShadow(ctx, h.cx, h.cy - 14, 74, 18, 0.09);
+
+  // cheekbones catch the light, the jaw below them falls away
+  [-1, 1].forEach((s) => {
+    gloss(ctx, h.cx + s * 84, h.cy + 22, 36, 22, s * 0.35, 0.1);
+    softEllipseShadow(ctx, h.cx + s * 96, h.cy + 56, 34, 20, 0.1);
+  });
+
+  // jaw line + chin
+  softEllipseShadow(ctx, h.cx, h.cy + 84, 92, 24, 0.15);
+  gloss(ctx, h.cx, h.cy + 74, 34, 16, 0, 0.14);
+}
+
 function drawHead(ctx, geom, cat, st, accessories) {
   const pal = cat.palette;
   const h = geom.head;
@@ -453,10 +754,13 @@ function drawHead(ctx, geom, cat, st, accessories) {
 
   [earL, earR].forEach((ep, i) => {
     const e = i === 0 ? geom.ears.l : geom.ears.r;
-    const g = ctx.createLinearGradient(e.bx - 40, e.by - 20, e.bx + e.side * 40, e.by - 90);
-    g.addColorStop(0, pal.shade);
-    g.addColorStop(0.6, pal.base);
-    g.addColorStop(1, cat.pattern === 'point' ? pal.marking : pal.base);
+    const outer = cat.pattern === 'point' ? pal.marking : pal.base;
+
+    // ear as a thin shell: lit on the upper left edge, dark toward the skull
+    const g = ctx.createLinearGradient(e.bx + e.side * 34, e.by - 96, e.bx - e.side * 26, e.by + 18);
+    g.addColorStop(0, shadeHex(outer, 0.12));
+    g.addColorStop(0.42, pal.base);
+    g.addColorStop(1, pal.shade);
     fillPath(ctx, ep, g);
     softenPath(ctx, ep, pal.base, 8);
 
@@ -466,31 +770,61 @@ function drawHead(ctx, geom, cat, st, accessories) {
     );
     ctx.save();
     ctx.clip(ep);
-    ctx.globalAlpha = 0.92;
-    fillPath(ctx, inner, cat.pattern === 'point' ? shadeHex(pal.marking, 0.12) : shadeHex(pal.ear, -0.06));
-    ctx.globalAlpha = 0.16;
-    fillPath(ctx, inner, '#000');
+    // inner ear as a soft hollow rather than a paper triangle
+    const innerColor = cat.pattern === 'point' ? shadeHex(pal.marking, 0.12) : shadeHex(pal.ear, -0.06);
+    ctx.save();
+    ctx.translate(e.bx, e.by - 18);
+    ctx.scale(1, 1.6);
+    const ig = ctx.createRadialGradient(0, 0, 2, 0, 0, 34);
+    ig.addColorStop(0, fade(innerColor, 0.95));
+    ig.addColorStop(0.52, fade(innerColor, 0.8));
+    ig.addColorStop(1, fade(innerColor, 0));
+    ctx.fillStyle = ig;
+    // the path is in stage coordinates, so paint a rect in this local space and let the clip do the shaping
+    ctx.fillRect(-75, -89, 150, 136);
+    ctx.restore();
+    const ir = ctx.createLinearGradient(0, e.by - 70, 0, e.by + 16);
+    ir.addColorStop(0, 'rgba(255,250,240,.12)');
+    ir.addColorStop(1, 'rgba(255,250,240,0)');
+    ctx.fillStyle = ir;
+    ctx.fill(inner);
+    // shadow pooling where the ear disappears into the skull
+    const eg = ctx.createLinearGradient(0, e.by - 26, 0, e.by + 22);
+    eg.addColorStop(0, 'rgba(48,30,36,0)');
+    eg.addColorStop(1, 'rgba(48,30,36,.34)');
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = eg;
+    ctx.fillRect(e.bx - 70, e.by - 26, 140, 50);
+    // rim only where the ear faces the light
+    const erg = ctx.createLinearGradient(e.bx + e.side * 30, e.by - 96, e.bx - e.side * 20, e.by + 10);
+    erg.addColorStop(0, 'rgba(255,250,240,.26)');
+    erg.addColorStop(0.45, 'rgba(255,250,240,.08)');
+    erg.addColorStop(1, 'rgba(255,250,240,0)');
+    ctx.strokeStyle = erg;
+    ctx.lineWidth = 6;
+    ctx.lineJoin = 'round';
+    ctx.stroke(ep);
     ctx.restore();
   });
 
   // skull
-  fillPath(ctx, headPath, coatGradient(ctx, pal, h.cy - 106, h.cy + 110));
+  fillPath(ctx, headPath, volumeBase(ctx, { cx: h.cx, cy: h.cy, rx: 146, ry: 98 }, pal));
 
   ctx.save();
   ctx.clip(headPath);
 
   const jaw = ctx.createLinearGradient(0, h.cy + 26, 0, h.cy + 110);
   jaw.addColorStop(0, 'rgba(0,0,0,0)');
-  jaw.addColorStop(1, 'rgba(0,0,0,.16)');
+  jaw.addColorStop(1, 'rgba(0,0,0,.12)');
   ctx.fillStyle = jaw;
   ctx.fillRect(h.cx - 142, h.cy + 26, 284, 90);
 
   if (cat.pattern === 'mackerel') {
-    ctx.globalAlpha = 0.36;
+    ctx.globalAlpha = 0.46;
     ctx.strokeStyle = pal.marking;
     ctx.lineCap = 'round';
     // soft tabby M between the ears
-    ctx.lineWidth = 7;
+    ctx.lineWidth = 7.5;
     ctx.beginPath();
     ctx.moveTo(h.cx - 42, h.cy - 66);
     ctx.quadraticCurveTo(h.cx - 22, h.cy - 30, h.cx, h.cy - 44);
@@ -510,25 +844,33 @@ function drawHead(ctx, geom, cat, st, accessories) {
   }
 
   if (cat.pattern === 'calico') {
-    fillPath(ctx, blobPath(h.cx + 58, h.cy - 60, 46, 40, seedOf(cat.id) + 21, 0.3, 13), pal.patchA);
-    fillPath(ctx, blobPath(h.cx - 62, h.cy - 44, 38, 34, seedOf(cat.id) + 33, 0.3, 13), pal.patchB);
-    fillPath(ctx, blobPath(h.cx - 82, h.cy + 30, 26, 24, seedOf(cat.id) + 41, 0.35, 12), pal.patchA);
+    softPatch(ctx, h.cx + 58, h.cy - 60, 46, 40, seedOf(cat.id) + 21, 0.3, pal.patchA, 0.95, 0.9);
+    softPatch(ctx, h.cx - 62, h.cy - 44, 38, 34, seedOf(cat.id) + 33, 0.3, pal.patchB, 0.95, 0.88);
+    softPatch(ctx, h.cx - 82, h.cy + 30, 26, 24, seedOf(cat.id) + 41, 0.35, pal.patchA, 0.92, 0.86);
   }
 
   if (cat.pattern === 'tortie') {
     const rnd = mulberry32(seedOf(cat.id) + 5);
     for (let i = 0; i < 9; i++) {
       const r = 11 + rnd() * 17;
-      ctx.globalAlpha = 0.75;
-      fillPath(ctx, blobPath(h.cx - 96 + rnd() * 192, h.cy - 88 + rnd() * 140, r, r * 0.9, seedOf(cat.id) + i * 3, 0.35, 10), i % 2 ? pal.patchA : pal.patchB);
+      softPatch(ctx, h.cx - 96 + rnd() * 192, h.cy - 88 + rnd() * 140, r, r * 0.9, seedOf(cat.id) + i * 3, 0.35, i % 2 ? pal.patchA : pal.patchB, 0.78, 0.8);
     }
-    ctx.globalAlpha = 1;
   }
 
   if (cat.pattern === 'point') {
-    // colourpoint mask over the muzzle, fading into the cheeks
-    softBlob(ctx, h.cx, h.cy + 76, 82, pal.marking, 0.62);
-    softBlob(ctx, h.cx, h.cy + 52, 50, pal.marking, 0.32);
+    // colourpoint mask: radial blobs only, so no straight edge ever cuts across the face
+    const mask = (cy, rx, ry, a) => {
+      const g = ctx.createRadialGradient(h.cx, cy, 3, h.cx, cy, Math.max(rx, ry));
+      g.addColorStop(0, withAlpha(pal.marking, a));
+      g.addColorStop(0.6, withAlpha(pal.marking, a * 0.7));
+      g.addColorStop(1, withAlpha(pal.marking, 0));
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.ellipse(h.cx, cy, rx, ry, 0, 0, TAU);
+      ctx.fill();
+    };
+    mask(h.cy + 48, 68, 52, 0.86);
+    mask(h.cy + 6, 34, 40, 0.5);
   }
 
   if (cat.pattern === 'tuxedo') {
@@ -536,14 +878,14 @@ function drawHead(ctx, geom, cat, st, accessories) {
     softBlob(ctx, h.cx, h.cy + 44, 36, pal.belly, 0.6);
   }
 
-  // rim light along the upper left of the skull
-  const rg = ctx.createLinearGradient(h.cx - 110, h.cy - 106, h.cx + 10, h.cy - 20);
-  rg.addColorStop(0, 'rgba(255,255,255,.3)');
-  rg.addColorStop(1, 'rgba(255,255,255,0)');
-  ctx.fillStyle = rg;
-  ctx.fill(headPath);
-
   ctx.restore();
+
+  // one shared relief pass over skull + pattern, then a soft specular on the crown
+  volumeRelief(ctx, headPath, { cx: h.cx, cy: h.cy, rx: 146, ry: 98 }, {
+    rim: luma(pal.base) > 0.72 ? 0.22 : 0.42, bounce: 0.08, ao: 0.13, dark: 0.18, light: 0.1, k: reliefK(pal)
+  });
+  gloss(ctx, h.cx - 54, h.cy - 62, 44, 26, -0.5, 0.14);
+  faceStructure(ctx, geom, cat);
 
   // cheek tufts for long-haired cats
   if (cat.fluff > 0.5) {
@@ -586,12 +928,19 @@ function drawEyes(ctx, geom, cat, st) {
     const ey = eyeY + st.look.y * 4;
 
     if (happy && st.blink < 0.16) {
-      ctx.strokeStyle = shadeHex(pal.marking, 0.04);
-      ctx.lineWidth = 6.5;
+      // closed eyes: a thin crescent with a lash flick, so it reads as happy rather than as a smudge
+      ctx.strokeStyle = shadeHex(pal.marking, 0.02);
+      ctx.lineWidth = 5.2;
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.moveTo(ex - 18, ey + 7);
-      ctx.quadraticCurveTo(ex, ey - 14, ex + 18, ey + 7);
+      ctx.moveTo(ex - 17, ey + 8);
+      ctx.quadraticCurveTo(ex, ey - 13, ex + 17, ey + 8);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,250,240,.35)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(ex - 14, ey + 5);
+      ctx.quadraticCurveTo(ex, ey - 9, ex + 14, ey + 5);
       ctx.stroke();
       return;
     }
@@ -600,17 +949,35 @@ function drawEyes(ctx, geom, cat, st) {
     const rx = 20;
 
     ctx.save();
-    const eg = ctx.createLinearGradient(ex, ey - ry, ex, ey + ry);
-    eg.addColorStop(0, shadeHex(pal.eye, 0.04));
-    eg.addColorStop(1, shadeHex(pal.eye, -0.24));
-    fillPath(ctx, ellipsePath(ex, ey, rx, ry), eg);
+    const eyePath = ellipsePath(ex, ey, rx, ry);
+    const eg = ctx.createRadialGradient(ex - rx * 0.35, ey - ry * 0.55, 3, ex, ey + ry * 0.2, rx * 1.5);
+    eg.addColorStop(0, shadeHex(pal.eye, 0.14));
+    eg.addColorStop(0.55, pal.eye);
+    eg.addColorStop(1, shadeHex(pal.eye, -0.3));
+    fillPath(ctx, eyePath, eg);
+
+    // the lid casts a shadow onto the eyeball, which is what makes it look spherical
+    ctx.save();
+    ctx.clip(eyePath);
+    const lid = ctx.createLinearGradient(0, ey - ry, 0, ey + ry * 0.3);
+    lid.addColorStop(0, 'rgba(40,24,30,.4)');
+    lid.addColorStop(1, 'rgba(40,24,30,0)');
+    ctx.fillStyle = lid;
+    ctx.fillRect(ex - rx, ey - ry, rx * 2, ry * 1.4);
+    // warm bounce climbing up from below
+    const bnc = ctx.createLinearGradient(0, ey + ry, 0, ey);
+    bnc.addColorStop(0, 'rgba(255,226,186,.3)');
+    bnc.addColorStop(1, 'rgba(255,226,186,0)');
+    ctx.fillStyle = bnc;
+    ctx.fillRect(ex - rx, ey, rx * 2, ry);
 
     const pw = 3 + st.dilate * 3.4;
     ctx.globalAlpha = 0.94;
     fillPath(ctx, ellipsePath(ex + st.look.x * 4, ey + st.look.y * 3, pw, ry * 0.86), '#191320');
     ctx.globalAlpha = 1;
+    ctx.restore();
 
-    ctx.fillStyle = 'rgba(255,255,255,.9)';
+    ctx.fillStyle = 'rgba(255,255,255,.92)';
     ctx.beginPath();
     ctx.ellipse(ex - 8, ey - ry * 0.44, 6.8, 5.4, -0.3, 0, TAU);
     ctx.fill();
@@ -624,23 +991,58 @@ function drawEyes(ctx, geom, cat, st) {
     ctx.beginPath();
     ctx.ellipse(ex, ey, rx, ry, 0, Math.PI * 1.1, Math.PI * 1.9);
     ctx.stroke();
+
+    // a thin, uneven lid line instead of a hard ring: soft on the shadow side, crisp on top
+    const lidLine = ctx.createLinearGradient(ex - rx, ey - ry, ex + rx, ey + ry);
+    lidLine.addColorStop(0, 'rgba(40,26,30,.34)');
+    lidLine.addColorStop(0.55, 'rgba(40,26,30,.2)');
+    lidLine.addColorStop(1, 'rgba(40,26,30,.06)');
+    ctx.strokeStyle = lidLine;
+    ctx.lineWidth = 1.8;
+    ctx.stroke(eyePath);
+    ctx.strokeStyle = 'rgba(255,250,240,.34)';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.ellipse(ex, ey, rx * 0.94, ry * 0.9, 0, Math.PI * 0.16, Math.PI * 0.84);
+    ctx.stroke();
     ctx.restore();
+
   });
 }
 
 function drawMuzzle(ctx, geom, cat, st) {
   const m = geom.muzzle;
   const pal = cat.palette;
-  const light = cat.pattern === 'tuxedo' ? '#fffdf8' : pal.light;
+  const darkCoat = luma(pal.base) < 0.4;
+  // on a dark coat a light pad would look like a painted mask, so it leans on a soft warm grey instead
+  const light = cat.pattern === 'tuxedo' ? '#fffdf8' : darkCoat ? '#d7ccc6' : pal.light;
+  const padAlpha = cat.pattern === 'tuxedo' ? 0.98 : cat.pattern === 'point' ? 0.14 : darkCoat ? 0.26 : 0.48;
 
+  // the muzzle is a raised pad: lit from the upper left, with the chin as a second, softer mass below
   ctx.save();
-  ctx.globalAlpha = cat.pattern === 'tuxedo' ? 0.85 : 0.5;
-  ctx.fillStyle = light;
-  ctx.beginPath();
-  ctx.ellipse(m.cx - 24, m.cy + 2, 28, 21, 0.06, 0, TAU);
-  ctx.ellipse(m.cx + 24, m.cy + 2, 28, 21, -0.06, 0, TAU);
-  ctx.fill();
+  const pads = [
+    { x: m.cx - 27, y: m.cy + 2, rx: 35, ry: 26 },
+    { x: m.cx + 27, y: m.cy + 2, rx: 35, ry: 26 },
+    { x: m.cx, y: m.cy + 34, rx: 45, ry: 20 }
+  ];
+  pads.forEach((p, i) => {
+    const a = i < 2 ? padAlpha : padAlpha * 0.7;
+    const g = ctx.createRadialGradient(p.x - 9, p.y - 9, 2, p.x, p.y, p.rx * 1.4);
+    g.addColorStop(0, withAlpha(light, a));
+    g.addColorStop(0.68, withAlpha(light, a * 0.72));
+    g.addColorStop(1, withAlpha(light, 0));
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.ellipse(p.x, p.y, p.rx, p.ry, i === 0 ? 0.05 : i === 1 ? -0.05 : 0, 0, TAU);
+    ctx.fill();
+  });
   ctx.restore();
+
+  // crease between the muzzle and the chin, and a bridge shadow up to the brow
+  softEllipseShadow(ctx, m.cx + 2, m.cy + 24, 64, 16, 0.14);
+  softEllipseShadow(ctx, m.cx, m.cy - 26, 17, 22, 0.1);
+  // shadow under the nose so the muzzle lifts off the face
+  softEllipseShadow(ctx, m.cx, m.cy - 4, 20, 8, 0.2);
 
   const ny = m.cy - 6;
   const nose = new Path2D();
@@ -649,12 +1051,17 @@ function drawMuzzle(ctx, geom, cat, st) {
   nose.quadraticCurveTo(m.cx + 11, ny + 9, m.cx, ny + 12);
   nose.quadraticCurveTo(m.cx - 11, ny + 9, m.cx - 14, ny - 6);
   nose.closePath();
-  ctx.fillStyle = pal.nose;
+  const ng = ctx.createLinearGradient(m.cx - 12, ny - 12, m.cx + 10, ny + 12);
+  ng.addColorStop(0, shadeHex(pal.nose, 0.1));
+  ng.addColorStop(0.6, pal.nose);
+  ng.addColorStop(1, shadeHex(pal.nose, -0.12));
+  ctx.fillStyle = ng;
   ctx.fill(nose);
   ctx.fillStyle = 'rgba(255,255,255,.3)';
   ctx.beginPath();
   ctx.ellipse(m.cx - 3, ny - 3, 3.6, 2.2, -0.4, 0, TAU);
   ctx.fill();
+
 
   const open = st.mouth || 0;
   ctx.strokeStyle = 'rgba(52,34,38,.78)';
@@ -678,8 +1085,8 @@ function drawMuzzle(ctx, geom, cat, st) {
   }
 
   const dark = ['black', 'tuxedo', 'tortie'].includes(cat.id);
-  ctx.strokeStyle = dark ? 'rgba(252,244,238,.45)' : 'rgba(88,66,58,.38)';
-  ctx.lineWidth = 1.8;
+  ctx.strokeStyle = dark ? 'rgba(252,244,238,.3)' : 'rgba(88,66,58,.22)';
+  ctx.lineWidth = 1.6;
   [-1, 1].forEach((s) => {
     for (let i = 0; i < 3; i++) {
       const y0 = m.cy + 2 + i * 8;
@@ -720,13 +1127,15 @@ export function drawCat(ctx, cat, stRaw, accessories = []) {
     ctx.translate(Math.sin(st.t * 3.2) * 7 * k, -Math.abs(Math.sin(st.t * 3.8)) * 5 * k);
   }
 
-  const sh = ctx.createRadialGradient(500, 556, 30, 500, 556, 196);
-  sh.addColorStop(0, 'rgba(70,46,40,.2)');
-  sh.addColorStop(1, 'rgba(70,46,40,0)');
-  ctx.fillStyle = sh;
-  ctx.beginPath();
-  ctx.ellipse(500, 556, 196, 42, 0, 0, TAU);
-  ctx.fill();
+  // floor contact: a wide penumbra pushed away from the key light, then a tighter umbra,
+  // then the dark core right under the chest — three radii are what sell the height of the cat
+  softEllipseShadow(ctx, 512, 560, 252, 56, 0.13);
+  softEllipseShadow(ctx, 520, 554, 154, 34, 0.17);
+  softEllipseShadow(ctx, 500, 549, 102, 18, 0.2);
+  // warm light bouncing off the floor on the lit side
+  softEllipseShadow(ctx, 404, 549, 104, 26, 0.13, BOUNCE_TINT);
+  // the tail also drops a shadow, which keeps it from looking pasted onto the floor
+  softEllipseShadow(ctx, 700, 553, 96, 20, 0.1);
 
   drawTail(ctx, geom, cat, st);
   drawHindFeet(ctx, geom, cat);
@@ -741,7 +1150,7 @@ export function drawCat(ctx, cat, stRaw, accessories = []) {
     ctx.restore();
   }
 
-  fillPath(ctx, body, coatGradient(ctx, pal));
+  fillPath(ctx, body, volumeBase(ctx, { cx: 502, cy: 430, rx: 158, ry: 130 }, pal));
 
   // neck fill bridges the head and chest so there is no hard seam
   const neck = blobPath(geom.neck.x, geom.neck.y + 22, 88, 42, seedOf(cat.id) + 91, 0.07, 22);
@@ -759,6 +1168,13 @@ export function drawCat(ctx, cat, stRaw, accessories = []) {
   bodyMarkings(ctx, geom, cat);
   ctx.restore();
 
+  // shared relief over the body + coat pattern
+  const rk = reliefK(pal);
+  volumeRelief(ctx, body, { cx: 502, cy: 432, rx: 158, ry: 128 }, {
+    rim: luma(pal.base) > 0.72 ? 0.24 : 0.44, bounce: 0.13, ao: 0.2, dark: 0.26, light: 0.14, k: rk
+  });
+  bodyStructure(ctx, geom, cat, body);
+
   if (luma(pal.base) > 0.8) {
     ctx.save();
     ctx.globalAlpha = 0.45;
@@ -773,13 +1189,15 @@ export function drawCat(ctx, cat, stRaw, accessories = []) {
   if (fluff > 0.52) {
     const ruff = blobPath(geom.neck.x, geom.neck.y + 40, 70 + fluff * 26, 48 + fluff * 18, seedOf(cat.id) + 61, 0.16, 24);
     ctx.save();
-    ctx.globalAlpha = luma(pal.base) > 0.85 ? 0.22 : 0.4;
+    ctx.globalAlpha = luma(pal.base) > 0.85 ? 0.16 : 0.3;
     fillPath(ctx, ruff, pal.light);
-    ctx.globalAlpha = 0.12;
+    ctx.globalAlpha = 0.1;
     fillPath(ctx, ruff, pal.base);
     ctx.restore();
   }
 
+  // the head sits in front of the chest, so it needs to darken the fur it covers
+  softEllipseShadow(ctx, geom.head.cx + 10, geom.head.cy + 98, 118, 30, 0.22);
   drawHead(ctx, geom, cat, st, accessories);
   ctx.restore();
   return geom;
