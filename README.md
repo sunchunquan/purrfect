@@ -2,6 +2,8 @@
 
 ![Purrfect 预览](assets/preview.png)
 
+**在线游玩：<https://sunchunquan.github.io/purrfect/>** · 仓库：<https://github.com/sunchunquan/purrfect>
+
 一个纯静态的在线撸猫小站：13 只程序化绘制的猫、三种零食、心情值、每日猫签、找猫小游戏、6 个场景、手账与成就系统。
 没有框架、没有构建步骤、没有后端、没有任何第三方资源 —— 直接把仓库挂到 GitHub Pages 就能跑。
 
@@ -41,6 +43,8 @@ npx serve .
    ```
 
 2. 打开仓库 **Settings → Pages → Build and deployment**，Source 选 **GitHub Actions**。
+   （`pages.yml` 里的 `configure-pages` 带了 `enablement: true`，仓库已开启时会自动跳过；
+   但首次开启仍需要仓库管理员在页面上点一次，`GITHUB_TOKEN` 没有修改仓库设置的权限。）
 
 3. 推送后 `.github/workflows/pages.yml` 会自动构建并发布，地址形如
    `https://<用户名>.github.io/<仓库名>/`。
