@@ -31,34 +31,41 @@ export function photoTotal() {
   return PHOTO_IDS.length;
 }
 
-function loadOne(id) {
+function loadOne(id, attempt = 0) {
   if (imgs.has(id)) return Promise.resolve(imgs.get(id));
-  if (waiting.has(id)) return waiting.get(id);
+  if (attempt === 0 && waiting.has(id)) return waiting.get(id);
   const p = new Promise((resolve) => {
     const img = new Image();
     img.decoding = 'async';
-    img.onload = () => { imgs.set(id, img); resolve(img); };
-    img.onerror = () => resolve(null); // missing file: callers fall back to the vector cat
-    img.src = photoURL(id);
+    img.onload = () => { imgs.set(id, img); waiting.delete(id); resolve(img); };
+    img.onerror = () => {
+      waiting.delete(id);
+      // one retry with a cache-busting query: a flaky first fetch must not leave the vector cat
+      if (attempt < 1) { resolve(loadOne(id, attempt + 1)); return; }
+      resolve(null); // missing file: callers fall back to the vector cat
+    };
+    img.src = photoURL(id) + (attempt ? `?r=${Date.now()}` : '');
   });
-  waiting.set(id, p);
+  if (attempt === 0) waiting.set(id, p);
   return p;
 }
 
 /* Resolves with the sprite once it is decoded (null when the file is missing). */
 export const whenPhoto = (id) => loadOne(id);
 
-/* Load the cat that is on screen first, then the rest one by one in the background. */
+/* Load the cat that is on screen first, then fetch the rest three at a time in the background. */
 export function ensurePhotos(firstId) {
   if (started) return;
   started = true;
-  const rest = PHOTO_IDS.filter((id) => id !== firstId);
+  const first = firstId || PHOTO_IDS[0];
+  const rest = PHOTO_IDS.filter((id) => id !== first);
   let i = 0;
-  const next = () => {
+  const worker = () => {
     if (i >= rest.length) return;
-    loadOne(rest[i++]).then(() => setTimeout(next, 30));
+    const id = rest[i++];
+    loadOne(id).then(() => setTimeout(worker, 20));
   };
-  loadOne(firstId || PHOTO_IDS[0]).then(next);
+  loadOne(first).then(() => { for (let k = 0; k < 3; k++) worker(); });
 }
 
 /* ---------- geometry ---------- */

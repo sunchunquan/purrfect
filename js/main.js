@@ -1013,8 +1013,22 @@ function boot() {
   const devHost = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !devHost) {
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('sw.js').catch(() => { /* offline support is optional */ });
+      navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
+        // keep looking for deploys: when the tab comes back to the front and every 15 minutes
+        const check = () => { reg.update().catch(() => {}); };
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+        setInterval(check, 15 * 60 * 1000);
+      }).catch(() => { /* offline support is optional */ });
     });
+    // a newer worker took over: reload once so the fresh scripts actually run
+    if (navigator.serviceWorker.controller) {
+      let swapped = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (swapped) return;
+        swapped = true;
+        location.reload();
+      });
+    }
   }
 }
 
